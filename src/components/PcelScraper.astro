@@ -1,17 +1,39 @@
 ---
 // PcelScraper.astro
-// Aquí va la lógica de JavaScript (Se ejecuta en el servidor durante la construcción/petición)
+// Lógica de JavaScript con protección contra caídas y tiempos de espera largos (Render cold starts)
 
-// Hacemos la petición GET a tu API viva en Render
-const response = await fetch('https://apiscraperpcel.onrender.com/api/productos');
-const productos = await response.json();
+let productos = [];
+let errorApi = false;
+
+try {
+  // Le damos máximo 8 segundos a Render para responder, si no, abortamos para no trabar el build
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+  const response = await fetch('https://apiscraperpcel.onrender.com/api/productos', {
+    signal: controller.signal
+  });
+
+  clearTimeout(timeoutId);
+
+  if (response.ok) {
+    productos = await response.json();
+  } else {
+    errorApi = true;
+  }
+} catch (error) {
+  console.log("Aviso durante build: La API de Render tardó demasiado o está caída.", error.message);
+  errorApi = true;
+}
 ---
 
 <section class="scraper-container">
   <h3>💻 Scraping en Tiempo Real (PCEL)</h3>
   <p class="subtitle">Datos extraídos mediante API en C# + PostgreSQL</p>
 
-  {productos.length === 0 ? (
+  {errorApi ? (
+    <p class="empty-state" style="color: #fbbf24;">La API de consulta está despertando o en mantenimiento. Los precios en vivo no están disponibles en este momento.</p>
+  ) : productos.length === 0 ? (
     <p class="empty-state">No hay datos en la base de datos. ¡Ejecuta el scraper!</p>
   ) : (
     <div class="productos-grid">
@@ -68,20 +90,20 @@ const productos = await response.json();
     margin: 0;
     font-size: 1rem;
     line-height: 1.4;
-    color: #e94560; /* Un color de acento para el título */
+    color: #e94560;
   }
 
   .producto-body {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-top: auto; /* Empuja esto al fondo si el título es corto */
+    margin-top: auto;
   }
 
   .precio {
     font-size: 1.8rem;
     font-weight: bold;
-    color: #4ade80; /* Verde brillante para el precio */
+    color: #4ade80;
   }
 
   .fecha {
